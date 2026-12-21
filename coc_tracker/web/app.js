@@ -297,7 +297,7 @@ function staticPath(path, params) {
   if (name === 'member') return `member/${safeName(arg)}-${days}.json`;
   if (name === 'war') return `war/${safeName(arg)}.json`;
   if (name === 'raids') return params.start ? `raids/${safeName(params.start)}.json` : 'raids.json';
-  if (name === 'wars' || name === 'site') return `${name}.json`;
+  if (name === 'wars' || name === 'site' || name === 'roster') return `${name}.json`;
   return `${name}-${days}.json`;
 }
 
@@ -1235,14 +1235,16 @@ const statusPill = (k) => h('span', { class: `st-pill ${stClass(k)}` }, h('span'
 
 function cwlTabs(active) {
   const tab = (href, label, on) => h('a', { class: `tab${on ? ' on' : ''}`, href, 'aria-current': on ? 'page' : null }, label);
-  return h('nav', { class: 'tabs', 'aria-label': 'CWL' }, tab('#/cwl', 'Selezione', active === 'sel'), tab('#/cwl/roster', 'Roster', active === 'roster'));
+  return h('nav', { class: 'tabs', 'aria-label': 'CWL' }, tab('#/cwl', 'Ufficiale', active === 'official'),
+    tab('#/cwl/selezione', 'Selezione', active === 'sel'), tab('#/cwl/roster', 'Roster', active === 'roster'));
 }
 
 async function viewCwl(arg) {
-  const d = await api('stats');
   const [sub, shared] = (arg || '').split(/\/(.*)/s);
-  if (sub === 'roster') return cwlRoster(d, shared ? decodeRoster(shared) : null);
-  return cwlSelect(d);
+  if (sub === 'selezione') return cwlSelect(await api('stats'));
+  if (sub === 'roster') return cwlRoster(await api('stats'), shared ? decodeRoster(shared) : null);
+  const [d, official] = await Promise.all([api('stats'), api('roster').catch(() => null)]);
+  return cwlRoster(d, null, official || { roster: {}, published_at: null, error: true });
 }
 
 const ROW_ST = ['st-row', 'st-t', 'st-s', 'st-c'];
@@ -1310,9 +1312,11 @@ function cwlSelect(d) {
   };
 }
 
-function cwlRoster(d, sharedRoster) {
-  const shared = sharedRoster !== null;
-  const roster = shared ? sharedRoster : loadRoster();
+/** official: { roster, published_at } dal file del repository (scheda Ufficiale), in sola lettura. */
+function cwlRoster(d, sharedRoster, official = null) {
+  const isOfficial = official !== null;
+  const shared = sharedRoster !== null || isOfficial;
+  const roster = isOfficial ? official.roster : sharedRoster !== null ? sharedRoster : loadRoster();
   const byTag = new Map(d.members.map((m) => [m.tag, m]));
   const all = Object.keys(roster).map((t) => byTag.get(t) || { tag: t, name: null, gone: true, cwl: null });
   const cwlAvg = (rows) => {
@@ -1356,7 +1360,7 @@ function cwlRoster(d, sharedRoster) {
   });
 
   const actions = shared
-    ? h('button', { type: 'button', class: 'btn', onclick: () => { saveRoster(roster); location.hash = '#/cwl/roster'; flash('Roster salvato in questo browser', 'ok'); } }, 'Salva come mio roster')
+    ? h('button', { type: 'button', class: 'btn', disabled: !all.length, onclick: () => { saveRoster(roster); location.hash = '#/cwl/roster'; flash('Roster salvato in questo browser', 'ok'); } }, 'Salva come mio roster')
     : h('button', { type: 'button', class: 'btn', disabled: !all.length, onclick: async () => {
       try { await navigator.clipboard.writeText(rosterLink(roster)); flash('Link del roster copiato', 'ok'); }
       catch (e) { flash(`Copia questo link: ${rosterLink(roster)}`, 'warn'); }
@@ -1364,11 +1368,23 @@ function cwlRoster(d, sharedRoster) {
 
   const n = (k) => group(k).length;
   const gone = all.filter((m) => m.gone).length;
+  if (isOfficial && !all.length) {
+    return {
+      title: 'Roster ufficiale',
+      sub: official.error ? 'Roster ufficiale non disponibile al momento' : 'Il roster scelto dai capi per la CWL',
+      body: [
+        h('div', { class: 'tabs-row' }, cwlTabs('official')),
+        card({}, h('p', { class: 'empty' }, official.error ? 'Non è stato possibile caricare il roster ufficiale. Riprova più tardi.' : 'Nessun roster ufficiale pubblicato. ',
+          official.error ? null : h('a', { href: '#/cwl/roster' }, 'Prepara il tuo roster'), official.error ? null : '.')),
+      ],
+    };
+  }
   return {
-    title: shared ? 'Roster condiviso' : 'Roster CWL',
-    sub: shared ? 'Roster ricevuto con un link: non modifica il tuo' : `Indice e attacchi degli ultimi ${d.days} giorni`,
+    title: isOfficial ? 'Roster ufficiale' : shared ? 'Roster condiviso' : 'Roster CWL',
+    sub: isOfficial ? `Pubblicato il ${fmtDateTime(official.published_at)} · indice e attacchi degli ultimi ${d.days} giorni`
+      : shared ? 'Roster ricevuto con un link: non modifica il tuo' : `Indice e attacchi degli ultimi ${d.days} giorni`,
     body: [
-      h('div', { class: 'tabs-row' }, cwlTabs(shared ? null : 'roster'), actions),
+      h('div', { class: 'tabs-row' }, cwlTabs(isOfficial ? 'official' : shared ? null : 'roster'), actions),
       tiles([
         { icon: 'shield', tone: 'green', l: 'Titolari', v: fmt(n('t')), note: cwlAvg(group('t')) === null ? null : `indice medio ${idx1.format(cwlAvg(group('t')))}` },
         { icon: 'repeat', tone: 'amber', l: 'Sostituti', v: fmt(n('s')) },
@@ -1377,7 +1393,8 @@ function cwlRoster(d, sharedRoster) {
           note: [all.length && cwlAvg(all) !== null ? `indice medio ${idx1.format(cwlAvg(all))}` : null, gone ? `${gone} non più nel clan` : null].filter(Boolean).join(' · ') || null },
       ]),
       all.length ? sections
-        : card({}, h('p', { class: 'empty' }, 'Nessun giocatore assegnato. ', h('a', { href: '#/cwl' }, 'Vai alla selezione'), '.')),
+        : card({}, h('p', { class: 'empty' }, 'Nessun giocatore assegnato. ', h('a', { href: '#/cwl/selezione' }, 'Vai alla selezione'), '.')),
+      shared ? null : h('p', { class: 'small' }, 'Per renderlo ufficiale, copia il link con "Copia link" e mandalo a chi gestisce il sito.'),
     ],
   };
 }
@@ -1406,7 +1423,7 @@ async function viewPrivacy() {
       sec('Per quanto tempo',
         `I dati vengono cancellati automaticamente dopo ${keep} giorni. Chi lascia il clan viene cancellato del tutto ${keep} giorni dopo l'ultima volta in cui è stato visto.`),
       sec('Cookie e memoria del browser',
-        'Il sito non usa cookie, statistiche di visita, pubblicità o servizi di terze parti. Nella memoria locale del tuo browser restano solo il periodo scelto (7, 30 o 90 giorni) e il roster CWL che hai spuntato: non vengono mai inviati a nessuno e puoi cancellarli dalle impostazioni del browser.'),
+        `Il roster CWL ufficiale contiene solo tag di giocatori, è pubblicato dai gestori del sito e non viene mostrato oltre i ${keep} giorni. Il sito non usa cookie, statistiche di visita, pubblicità o servizi di terze parti. Nella memoria locale del tuo browser restano solo il periodo scelto (7, 30 o 90 giorni) e il roster CWL che hai spuntato: non vengono mai inviati a nessuno e puoi cancellarli dalle impostazioni del browser.`),
       sec('Hosting',
         'Il sito è ospitato da GitHub Pages (GitHub, Inc.), che per motivi di sicurezza può registrare l\'indirizzo IP di chi visita. Vedi l\'informativa privacy di GitHub.'),
       sec('I tuoi diritti',

@@ -59,9 +59,10 @@ Apre <http://localhost:8787> con:
   molto attivo) e un punteggio di stagione da 1 a 10.
 - **Statistiche attacchi:** stelle, distruzione media, % di 3 stelle contro TH uguale, superiore
   o inferiore, attacchi mancati e un indice CWL da 1 a 10 per scegliere chi schierare in Lega.
-- **CWL:** spunte per scegliere i giocatori della Lega (con indice CWL e attacchi) e scheda
-  **Roster** con i selezionati, l'indice medio e i municipi. Le spunte restano salvate solo nel
-  browser; "Copia link" crea un indirizzo per condividere il roster.
+- **CWL:** scheda **Ufficiale** con il roster scelto dai capi (vedi sotto), scheda **Selezione**
+  per assegnare titolari, sostituti e convocati (con indice CWL e attacchi) e scheda **Roster** con
+  i selezionati, l'indice medio e i municipi. Le scelte restano salvate solo nel browser;
+  "Copia link" crea un indirizzo per condividere il roster.
 - **Guerre:** elenco delle guerre normali e CWL, con il dettaglio attacco per attacco.
 - **Raid:** weekend della Capitale, oro per giocatore e chi non ha attaccato.
 - **Movimenti:** entrate, uscite, cambi di ruolo e di nome.
@@ -156,6 +157,25 @@ almeno ogni ora assicura di registrare tutti gli attacchi prima che la guerra su
 python -m unittest discover -s tests -t .
 ```
 
+### Roster CWL ufficiale
+
+Il roster che tutti vedono nella scheda **Ufficiale** è il file `cwl_roster.json` del repository:
+non serve un server né una password, lo aggiorna chi gestisce il repository.
+
+1. Un capo prepara il roster nella scheda **Roster** e manda il link di "Copia link".
+2. Chi gestisce il sito lo salva e lo invia su GitHub:
+
+   ```
+   python -m coc_tracker roster set "<link o codice>"
+   git add cwl_roster.json && git commit -m "Roster CWL" && git push
+   ```
+
+   Il workflow ripubblica il sito in un paio di minuti. `python -m coc_tracker roster clear` lo toglie.
+
+Il file contiene solo tag di giocatori; i tag in `excluded.txt` non vengono mai mostrati e il roster
+sparisce dal sito 90 giorni dopo la pubblicazione. Se un giocatore chiede l'esclusione, aggiungilo a
+`excluded.txt`: verrà tolto anche dal roster ufficiale al prossimo aggiornamento.
+
 ## Struttura
 
 | File | Ruolo |
@@ -168,6 +188,7 @@ python -m unittest discover -s tests -t .
 | `coc_tracker/web.py` | Server web: API JSON e file statici |
 | `coc_tracker/static_site.py` | Esportazione del sito statico |
 | `coc_tracker/privacy.py` | Conservazione limitata ed esclusione dei giocatori |
+| `coc_tracker/roster.py` | Roster CWL ufficiale (`cwl_roster.json`) |
 | `coc_tracker/web/` | Interfaccia web (HTML, CSS, JavaScript) |
 | `coc_tracker/cli.py` | Comandi da riga di comando |
 | `tests/` | Test |

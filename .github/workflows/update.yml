@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["coc_tracker/**", "excluded.txt", ".github/workflows/update.yml"]
+    paths: ["coc_tracker/**", "excluded.txt", "cwl_roster.json", ".github/workflows/update.yml"]
 
 permissions:
   contents: write   # per aggiornare il ramo data
