@@ -43,9 +43,9 @@ jobs:
       COC_PRIVACY_CONTACT: ${{ vars.PRIVACY_CONTACT }}
       COC_DB_KEY: ${{ secrets.COC_DB_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
@@ -99,9 +99,9 @@ jobs:
       - name: Genera il sito
         run: python -m coc_tracker export --out site
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
