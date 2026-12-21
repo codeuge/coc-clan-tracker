@@ -44,7 +44,7 @@ def _fetch(url):
         return r.read()
 
 
-def export_site(db, clan_tag, out_dir, fetch=_fetch, contact="", keep_days=KEEP_DAYS):
+def export_site(db, clan_tag, out_dir, fetch=_fetch, contact="", keep_days=KEEP_DAYS, official=None):
     """Scrive il sito in out_dir (le cartelle data/ e static/ vengono ricreate). Restituisce {'files', 'tz'}."""
     clan_tag = normalize_tag(clan_tag)
     tz = rome_offset_minutes()
@@ -108,6 +108,7 @@ def export_site(db, clan_tag, out_dir, fetch=_fetch, contact="", keep_days=KEEP_
     write("raids.json", raids)
     for s in raids["seasons"]:
         write(f"raids/{safe_name(s['start_time'])}.json", queries.raids(db, clan_tag, s["start_time"]))
+    write("roster.json", official or {"roster": {}, "published_at": None})
     write("site.json", {"contact": contact, "keep_days": keep_days, "tz": tz,
                         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
     return {"files": len(written), "tz": tz}

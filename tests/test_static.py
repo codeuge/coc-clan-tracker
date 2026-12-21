@@ -107,6 +107,14 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(site["keep_days"], 90)
         self.assertIn("generated_at", site)
 
+    def test_roster_written(self):
+        self.assertEqual(self.data("roster.json"), {"roster": {}, "published_at": None})
+        official = {"roster": {"#AAA": "t"}, "published_at": "2026-12-21T10:00:00Z"}
+        with tempfile.TemporaryDirectory() as out:
+            export_site(self.conn, CLAN, out, fetch=lambda url: b"PNG", official=official)
+            with open(os.path.join(out, "data", "roster.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), official)
+
     def test_badge_is_local_and_no_third_party_urls(self):
         with open(os.path.join(self.out, "static", "badge.png"), "rb") as f:
             self.assertEqual(f.read(), b"PNG")

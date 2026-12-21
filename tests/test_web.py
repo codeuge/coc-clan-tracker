@@ -111,6 +111,29 @@ class WebApiTest(unittest.TestCase):
         e = self.api("/api/events?days=30")
         self.assertEqual(e["events"], [])
 
+    def test_roster_route_without_file(self):
+        self.assertEqual(self.api("/api/roster"), {"roster": {}, "published_at": None})
+
+    def test_roster_route(self):
+        from coc_tracker.roster import save_official
+        roster_path = os.path.join(self.tmp.name, "cwl_roster.json")
+        excluded_path = os.path.join(self.tmp.name, "excluded.txt")
+        save_official(roster_path, {"#AAA": "t", "#BBB": "s"})
+        with open(excluded_path, "w", encoding="utf-8") as f:
+            f.write("#BBB\n")
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(
+            self.db_path, CLAN, roster_path=roster_path, excluded_path=excluded_path))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{httpd.server_address[1]}/api/roster"
+            with urllib.request.urlopen(url) as r:
+                body = json.loads(r.read())
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+        self.assertEqual(body["roster"], {"#AAA": "t"})
+        self.assertIsNotNone(body["published_at"])
+
     def test_site_info(self):
         site = self.api("/api/site")
         self.assertEqual(site["keep_days"], 90)

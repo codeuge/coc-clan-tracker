@@ -11,7 +11,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import db as dbmod
 from . import queries
 from .api import ApiError
-from .privacy import KEEP_DAYS
+from .privacy import KEEP_DAYS, load_excluded
+from .roster import official_payload
 from .tracker import take_snapshot
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -24,7 +25,7 @@ def _int(q, name, default, lo, hi):
         return default
 
 
-def make_handler(db_path, clan_tag, client_factory=None):
+def make_handler(db_path, clan_tag, client_factory=None, roster_path=None, excluded_path=None):
     """client_factory: funzione che crea il client dell'API di Clash of Clans (per "Aggiorna")."""
     snapshot_lock = threading.Lock()
 
@@ -119,6 +120,8 @@ def make_handler(db_path, clan_tag, client_factory=None):
                     result = queries.raids(conn, clan_tag, q.get("start", [None])[0])
                 elif name == "site":
                     result = {"contact": os.environ.get("COC_PRIVACY_CONTACT", ""), "keep_days": KEEP_DAYS}
+                elif name == "roster":  # letto a ogni richiesta: le modifiche al file si vedono subito
+                    result = official_payload(roster_path, load_excluded(excluded_path))
                 elif name == "events":
                     result = queries.events(conn, clan_tag, days)
                 else:
@@ -134,8 +137,9 @@ def make_handler(db_path, clan_tag, client_factory=None):
     return Handler
 
 
-def serve(db_path, clan_tag, host="127.0.0.1", port=8787, open_browser=False, client_factory=None):
-    httpd = ThreadingHTTPServer((host, port), make_handler(db_path, clan_tag, client_factory))
+def serve(db_path, clan_tag, host="127.0.0.1", port=8787, open_browser=False, client_factory=None,
+          roster_path=None, excluded_path=None):
+    httpd = ThreadingHTTPServer((host, port), make_handler(db_path, clan_tag, client_factory, roster_path, excluded_path))
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     url = f"http://{shown}:{port}/"
     print(f"Interfaccia web su {url}  (Ctrl+C per fermare)")

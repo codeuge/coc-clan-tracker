@@ -111,9 +111,13 @@ def cmd_purge(args):
 
 
 def cmd_export(args):
+    from .privacy import load_excluded
+    from .roster import official_payload
     from .static_site import export_site
     conn = dbmod.connect(args.db)
-    r = export_site(conn, args.clan, args.out, contact=args.contact or "", keep_days=args.keep_days)
+    official = official_payload(args.roster, load_excluded(args.excluded), args.keep_days)
+    r = export_site(conn, args.clan, args.out, contact=args.contact or "", keep_days=args.keep_days,
+                    official=official)
     print(f"Sito statico in {os.path.abspath(args.out)} ({r['files']} file di dati)")
 
 
@@ -135,7 +139,8 @@ def cmd_roster(args):
 def cmd_serve(args):
     from .web import serve
     factory = _client if os.environ.get("COC_API_TOKEN") else None
-    serve(args.db, args.clan, host=args.host, port=args.port, open_browser=args.open, client_factory=factory)
+    serve(args.db, args.clan, host=args.host, port=args.port, open_browser=args.open, client_factory=factory,
+          roster_path=args.roster, excluded_path=args.excluded)
 
 
 def build_parser():
@@ -175,6 +180,10 @@ def build_parser():
     e.add_argument("--contact", default=os.environ.get("COC_PRIVACY_CONTACT"),
                    help="Contatto per le richieste privacy (default COC_PRIVACY_CONTACT)")
     e.add_argument("--keep-days", type=int, default=90, help="Giorni di conservazione indicati nell'informativa")
+    e.add_argument("--roster", default=os.path.join(PROJECT_ROOT, "cwl_roster.json"),
+                   help="File del roster CWL ufficiale (default cwl_roster.json)")
+    e.add_argument("--excluded", default=os.path.join(PROJECT_ROOT, "excluded.txt"),
+                   help="Tag esclusi da non mostrare (default excluded.txt)")
     e.set_defaults(func=cmd_export)
 
     o = sub.add_parser("roster", help="Imposta o toglie il roster CWL ufficiale (cwl_roster.json)")
@@ -188,6 +197,10 @@ def build_parser():
                    help="127.0.0.1 = solo questo PC (default); 0.0.0.0 = anche dalla rete locale")
     v.add_argument("--port", type=int, default=8787)
     v.add_argument("--open", action="store_true", help="Apre il browser all'avvio")
+    v.add_argument("--roster", default=os.path.join(PROJECT_ROOT, "cwl_roster.json"),
+                   help="File del roster CWL ufficiale (default cwl_roster.json)")
+    v.add_argument("--excluded", default=os.path.join(PROJECT_ROOT, "excluded.txt"),
+                   help="Tag esclusi da non mostrare (default excluded.txt)")
     v.set_defaults(func=cmd_serve)
     return p
 
