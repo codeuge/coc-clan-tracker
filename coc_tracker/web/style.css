@@ -60,6 +60,15 @@
   --nav-active: rgba(229, 72, 77, 0.20);
   --nav-active-ring: rgba(229, 72, 77, 0.45);
 
+  /* apertura della homepage: chiara nel tema chiaro */
+  --hero-bg: linear-gradient(180deg, #ffffff 0%, #fbf6f6 100%);
+  --hero-border: #ece4e3;
+  --hero-glow: rgba(159, 29, 43, 0.09);
+  --hero-ink: #141214;
+  --hero-ink-2: #5b5558;
+  --hero-eyebrow: #9f1d2b;
+  --hero-cta: #9f1d2b;
+
   --shadow: 0 1px 2px rgba(20, 18, 20, 0.05), 0 2px 8px rgba(20, 18, 20, 0.05);
   --shadow-lift: 0 2px 4px rgba(20, 18, 20, 0.06), 0 10px 24px rgba(20, 18, 20, 0.10);
   --radius: 14px;
@@ -113,6 +122,13 @@
     --gold: #f5b942;     --silver: #cbc5c7;      --bronze: #e39a5f;
 
     --header-bg: linear-gradient(100deg, #0a090b 0%, #141012 55%, #1f1216 100%);
+    --hero-bg: linear-gradient(100deg, #0a090b 0%, #141012 55%, #1f1216 100%);
+    --hero-border: #2a2629;
+    --hero-glow: rgba(229, 72, 77, 0.28);
+    --hero-ink: #ffffff;
+    --hero-ink-2: #b9aeb0;
+    --hero-eyebrow: #ff8a8f;
+    --hero-cta: #e5484d;
     --shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 4px 16px rgba(0, 0, 0, 0.30);
     --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 28px rgba(0, 0, 0, 0.45);
   }
@@ -159,6 +175,13 @@
     --gold: #f5b942;     --silver: #cbc5c7;      --bronze: #e39a5f;
 
     --header-bg: linear-gradient(100deg, #0a090b 0%, #141012 55%, #1f1216 100%);
+    --hero-bg: linear-gradient(100deg, #0a090b 0%, #141012 55%, #1f1216 100%);
+    --hero-border: #2a2629;
+    --hero-glow: rgba(229, 72, 77, 0.28);
+    --hero-ink: #ffffff;
+    --hero-ink-2: #b9aeb0;
+    --hero-eyebrow: #ff8a8f;
+    --hero-cta: #e5484d;
     --shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 4px 16px rgba(0, 0, 0, 0.30);
     --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 28px rgba(0, 0, 0, 0.45);
 }
@@ -701,19 +724,19 @@ tr.st-row td { background: color-mix(in srgb, var(--st-bg) 45%, transparent); }
 body[data-route=""] .page-head { display: none; }
 .home-hero {
   position: relative; overflow: hidden; text-align: center; padding: 64px 24px 58px; margin-bottom: 20px;
-  border-radius: calc(var(--radius) + 6px); color: var(--header-ink); background: var(--header-bg);
-  box-shadow: var(--shadow-lift);
+  border-radius: calc(var(--radius) + 6px); color: var(--hero-ink); background: var(--hero-bg);
+  border: 1px solid var(--hero-border); box-shadow: var(--shadow-lift);
 }
 .home-hero::before { /* bagliore cremisi dietro allo stemma */
   content: ""; position: absolute; inset: -40% 20% auto; height: 120%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(229, 72, 77, 0.28), transparent 70%);
+  background: radial-gradient(closest-side, var(--hero-glow), transparent 70%);
 }
 .home-hero > * { position: relative; }
-.home-badge { width: 112px; height: 112px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .5)); }
-.home-eyebrow { margin-top: 14px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ff8a8f; }
-.home-title { margin: 6px 0 8px; font-size: clamp(34px, 6vw, 56px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em; color: #fff; }
-.home-lead { margin: 0 auto 26px; max-width: 520px; font-size: 18px; color: var(--header-ink-2); }
-.home-cta { text-decoration: none; height: 44px; padding: 0 20px; font-size: 15px; border-radius: 11px; background: #e5484d; border-color: #e5484d; color: #fff; }
+.home-badge { width: 112px; height: 112px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .28)); }
+.home-eyebrow { margin-top: 14px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--hero-eyebrow); }
+.home-title { margin: 6px 0 8px; font-size: clamp(34px, 6vw, 56px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em; color: var(--hero-ink); }
+.home-lead { margin: 0 auto 26px; max-width: 520px; font-size: 18px; color: var(--hero-ink-2); }
+.home-cta { text-decoration: none; height: 44px; padding: 0 20px; font-size: 15px; border-radius: 11px; background: var(--hero-cta); border-color: var(--hero-cta); color: #fff; }
 .home-cta:hover { color: #fff; }
 .home-cta svg.i { transition: transform .2s ease; }
 .home-cta:hover svg.i { transform: translateX(3px); }
