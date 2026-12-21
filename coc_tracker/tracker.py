@@ -1,6 +1,6 @@
 """Raccolta dati: trasforma le risposte dell'API in righe dello storico."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .api import ApiError, normalize_tag
 
@@ -195,6 +195,51 @@ def record_war(db, war, clan_tag, war_type, now, war_tag=None):
     return war_key
 
 
+def close_stale_wars(db, client, clan_tag, now):
+    """Chiude le guerre rimaste "in corso" nel database ma già finite (snapshot saltati vicino alla fine).
+
+    Prende risultato e punteggio finali dal registro guerre del clan: stesso avversario e ora di fine
+    entro un'ora (il registro può differire di qualche secondo dalla guerra in corso);
+    se la guerra non c'è, la segna conclusa senza risultato. Ritorna quante guerre ha chiuso.
+    Un errore dell'API passa al chiamante e le guerre restano com'erano: si riprova al prossimo snapshot.
+    """
+    our = normalize_tag(clan_tag)
+    stale = db.execute(
+        "SELECT war_key, end_time, opponent_tag FROM wars WHERE clan_tag = ? AND state != 'warEnded' "
+        "AND end_time IS NOT NULL AND end_time < ? "
+        "AND updated_at != ?",  # mai una guerra che l'API ha appena dato per in corso in questo snapshot
+        (our, now, now)).fetchall()
+    if not stale:
+        return 0
+    log = client.war_log(clan_tag).get("items") or []
+
+    def match(war):
+        end = datetime.fromisoformat(war["end_time"])
+        for item in log:
+            opp = normalize_tag((item.get("opponent") or {}).get("tag") or "")
+            when = parse_api_time(item.get("endTime"))
+            if opp and opp == normalize_tag(war["opponent_tag"] or "") and when \
+                    and abs(datetime.fromisoformat(when) - end) <= timedelta(hours=1):
+                return item
+        return None
+
+    for war in stale:
+        item = match(war)
+        if item is None:
+            db.execute("UPDATE wars SET state = 'warEnded', result = NULL, updated_at = ? WHERE war_key = ?",
+                       (now, war["war_key"]))
+            continue
+        us, them = item.get("clan") or {}, item.get("opponent") or {}
+        db.execute(
+            """UPDATE wars SET state = 'warEnded', result = ?, clan_stars = ?, clan_destruction = ?,
+                   clan_attacks = COALESCE(?, clan_attacks), opponent_stars = ?, opponent_destruction = ?,
+                   updated_at = ?
+               WHERE war_key = ?""",
+            (item.get("result"), us.get("stars"), us.get("destructionPercentage"), us.get("attacks"),
+             them.get("stars"), them.get("destructionPercentage"), now, war["war_key"]))
+    return len(stale)
+
+
 def record_cwl(db, client, clan_tag, now):
     """Scarica le guerre CWL del gruppo in corso che riguardano il clan. Ritorna quante ne ha salvate."""
     try:
@@ -303,6 +348,11 @@ def take_snapshot(client, db, clan_tag, now=None):
             summary["cwl_wars"] = record_cwl(db, client, clan_tag, now)
         except ApiError as e:
             summary["warnings"].append(f"CWL: {e}")
+
+        try:
+            close_stale_wars(db, client, clan_tag, now)
+        except ApiError as e:
+            summary["warnings"].append(f"Registro guerre: {e}")
 
         try:
             summary["raid_seasons"] = record_raids(db, client.capital_raid_seasons(clan_tag), clan_tag)

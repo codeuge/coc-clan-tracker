@@ -47,10 +47,13 @@ def attack(attacker, order, stars, destr):
 
 
 class FakeClient:
-    def __init__(self, clan, war=None, war_error=None, group=None, cwl_wars=None, raids=None):
+    def __init__(self, clan, war=None, war_error=None, group=None, cwl_wars=None, raids=None,
+                 war_log=None, war_log_error=None):
         self._clan, self._war, self._war_error = clan, war, war_error
         self._group, self._cwl_wars, self._raids = group, cwl_wars or {}, raids
+        self._war_log, self._war_log_error = war_log, war_log_error
         self.cwl_calls = []
+        self.war_log_calls = 0
 
     def clan(self, tag):
         return self._clan
@@ -71,6 +74,12 @@ class FakeClient:
 
     def capital_raid_seasons(self, tag, limit=2):
         return self._raids or {"items": []}
+
+    def war_log(self, tag, limit=20):
+        self.war_log_calls += 1
+        if self._war_log_error:
+            raise self._war_log_error
+        return {"items": self._war_log or []}
 
 
 class HelpersTest(unittest.TestCase):
@@ -216,6 +225,60 @@ class SnapshotAndReportTest(unittest.TestCase):
         summary = take_snapshot(client, db, CLAN, now="2026-12-11T00:00:00Z")
         self.assertEqual(len(summary["warnings"]), 1)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM clan_snapshots").fetchone()[0], 1)
+
+
+
+class StaleWarTest(unittest.TestCase):
+    """Una guerra vista "in corso" e mai più vista finire (snapshot saltati) va chiusa col registro guerre."""
+
+    # Nel registro l'ora di fine può differire di un secondo da quella della guerra in corso.
+    LOG_ITEM = {"result": "lose", "endTime": "20261203T100001.000Z", "teamSize": 2, "attacksPerMember": 2,
+                "clan": {"tag": CLAN, "stars": 4, "destructionPercentage": 81.5, "attacks": 4},
+                "opponent": {"tag": "#OPP", "name": "Rivali", "stars": 6, "destructionPercentage": 100.0}}
+
+    def setUp(self):
+        self.db = dbmod.connect(":memory:")
+        self.clan = clan_payload([member("#A", "Alice")])
+        take_snapshot(FakeClient(self.clan, war=war_payload("inWar")), self.db, CLAN, now="2026-12-02T12:00:00Z")
+
+    def war(self):
+        return self.db.execute("SELECT state, result, clan_stars, clan_destruction, clan_attacks, "
+                               "opponent_stars, opponent_destruction FROM wars").fetchone()
+
+    def test_stale_war_closed_from_war_log(self):
+        client = FakeClient(self.clan, war_log=[self.LOG_ITEM])
+        take_snapshot(client, self.db, CLAN, now="2026-12-05T00:00:00Z")
+        w = self.war()
+        self.assertEqual((w["state"], w["result"]), ("warEnded", "lose"))
+        self.assertEqual((w["clan_stars"], w["clan_destruction"], w["clan_attacks"]), (4, 81.5, 4))
+        self.assertEqual((w["opponent_stars"], w["opponent_destruction"]), (6, 100.0))
+
+    def test_log_entry_of_another_opponent_is_not_used(self):
+        other = {**self.LOG_ITEM, "opponent": {**self.LOG_ITEM["opponent"], "tag": "#ALTRO"}}
+        take_snapshot(FakeClient(self.clan, war_log=[other]), self.db, CLAN, now="2026-12-05T00:00:00Z")
+        self.assertEqual((self.war()["state"], self.war()["result"]), ("warEnded", None))
+
+    def test_stale_war_missing_from_log_ends_without_result(self):
+        take_snapshot(FakeClient(self.clan, war_log=[]), self.db, CLAN, now="2026-12-05T00:00:00Z")
+        w = self.war()
+        self.assertEqual((w["state"], w["result"]), ("warEnded", None))
+
+    def test_war_log_error_keeps_war_and_warns(self):
+        client = FakeClient(self.clan, war_log_error=ApiError(500, "serverError", "boom"))
+        summary = take_snapshot(client, self.db, CLAN, now="2026-12-05T00:00:00Z")
+        self.assertEqual(self.war()["state"], "inWar")  # si riprova al prossimo snapshot
+        self.assertTrue(any("Registro guerre" in w for w in summary["warnings"]))
+
+    def test_war_just_reported_in_progress_is_not_closed(self):
+        client = FakeClient(self.clan, war=war_payload("inWar"), war_log=[])
+        take_snapshot(client, self.db, CLAN, now="2026-12-05T00:00:00Z")  # orologi sfasati
+        self.assertEqual(self.war()["state"], "inWar")
+
+    def test_war_log_not_read_when_nothing_is_stale(self):
+        client = FakeClient(self.clan, war=war_payload("inWar"))
+        take_snapshot(client, self.db, CLAN, now="2026-12-02T18:00:00Z")
+        self.assertEqual(client.war_log_calls, 0)
+        self.assertEqual(self.war()["state"], "inWar")
 
 
 if __name__ == "__main__":
