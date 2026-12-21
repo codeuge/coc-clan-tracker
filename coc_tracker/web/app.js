@@ -1490,7 +1490,7 @@ async function viewHome() {
   const c = (await api('overview')).clan;
   const stat = (value, label, count = false) => (value === null || value === undefined || value === '' ? null
     : h('div', { class: 'home-stat' },
-      h('b', count ? { 'data-count': String(value) } : {}, count ? fmt(value) : value),
+      h('b', count ? { 'data-count': String(value) } : { class: 'text' }, count ? fmt(value) : value),
       h('span', {}, label)));
   const war = [stat(c.war_wins, 'guerre vinte', true), stat(c.war_win_streak, 'vittorie di fila', true), stat(c.war_league, 'lega CWL')].filter(Boolean);
   const capital = [stat(c.capital_league, 'lega della capitale')].filter(Boolean);
@@ -1507,8 +1507,9 @@ async function viewHome() {
         h('h1', { class: 'home-title' }, c.name),
         h('p', { class: 'home-lead' }, 'Un clan attivo, sempre in guerra.'),
         h('a', { class: 'btn primary home-cta', href: '#/panoramica' }, 'Entra nel tracker', icon('arrow'))),
-      block('shield', 'Facciamo ogni mese CWL e guerre tutti i giorni.', war),
-      block('trophy', 'Completiamo sempre i Giochi del Clan e gli assalti della capitale.', capital),
+      h('div', { class: 'home-grid' },
+        block('shield', 'Facciamo ogni mese CWL e guerre tutti i giorni.', war),
+        block('trophy', 'Completiamo sempre i Giochi del Clan e gli assalti della capitale.', capital)),
     ],
   };
 }
