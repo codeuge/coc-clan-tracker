@@ -103,15 +103,34 @@ ramo `data`, che viene sovrascritto a ogni giro (niente cronologia che si accumu
 3. *Settings → Pages → Source*: **GitHub Actions**.
 4. *Actions → Aggiorna sito → Run workflow* per il primo giro.
 
-Il sito sarà su `https://<utente>.github.io/<repository>/`. Per scaricare e aprire lo storico in locale
+Il sito sarà su `https://<utente>.github.io/<repository>/` (o sul tuo dominio, vedi sotto). Per scaricare e aprire lo storico in locale
 (Git Bash; `COC_DB_KEY` deve essere impostata):
 
 ```
 git fetch origin data && git show FETCH_HEAD:coc_tracker.db.enc > storico.enc
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:COC_DB_KEY -in storico.enc -out data/coc_tracker.db
 ```
- GitHub può ritardare di qualche minuto
-le esecuzioni programmate. Per escludere un giocatore aggiungi il suo tag a `excluded.txt`.
+
+GitHub può ritardare di qualche minuto le esecuzioni programmate. Per escludere un giocatore
+aggiungi il suo tag a `excluded.txt`.
+
+#### Dominio personalizzato (facoltativo)
+
+1. *Settings → Pages → Custom domain*: scrivi il dominio (es. `esempio.it`) e salva. Il sito è
+   pubblicato da GitHub Actions, quindi non serve un file `CNAME` nel repository.
+2. Nel pannello DNS del registrar, cancella i record `A`/`AAAA` di parcheggio del dominio principale
+   (`@`) e aggiungi:
+
+   | Tipo | Nome | Valore |
+   |---|---|---|
+   | A | `@` | `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` (quattro record) |
+   | AAAA | `@` | `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153` |
+   | CNAME | `www` | `<utente>.github.io` |
+
+3. Consigliato: verifica il dominio nel tuo profilo GitHub (*Settings → Pages → Add a domain*,
+   record `TXT` `_github-pages-challenge-<utente>`), così nessun altro può usarlo su GitHub Pages.
+4. Quando il controllo DNS in *Settings → Pages* è verde e il certificato è pronto, attiva
+   **Enforce HTTPS**.
 
 ### Esecuzione automatica su Windows (facoltativa)
 
