@@ -55,6 +55,27 @@ class AttackStatsTest(unittest.TestCase):
         self.assertEqual((b["attacks"], b["available"], b["missed"]), (0, 4, 4))
         self.assertIsNone(b["avg_def_th"])
 
+    def test_partial_wars_do_not_count_missed_attacks(self):
+        # guerra chiusa col registro: chi non risulta aver attaccato potrebbe averlo fatto dopo l'ultimo snapshot
+        db = dbmod.connect(":memory:")
+        now = datetime.now(timezone.utc)
+        record_clan(db, clan_payload([member("#A", "Alice"), member("#B", "Bob")]), iso(now - timedelta(days=3)))
+        war = war_payload("inWar", our_attacks={"#A": [attack("#A", 1, 3, 100.0)]})
+        war["preparationStartTime"] = api_time(now - timedelta(days=2))
+        war["startTime"] = api_time(now - timedelta(days=1, hours=1))
+        key = record_war(db, war, CLAN, "regular", iso(now - timedelta(days=1)))
+        db.execute("UPDATE wars SET state = 'warEnded', partial = 1 WHERE war_key = ?", (key,))
+
+        data = attack_stats(db, CLAN, days=30)
+        a = next(m for m in data["members"] if m["tag"] == "#A")
+        b = next(m for m in data["members"] if m["tag"] == "#B")
+        self.assertEqual((a["attacks"], a["available"], a["missed"]), (1, 1, 0))
+        self.assertEqual((b["attacks"], b["available"], b["missed"]), (0, 0, 0))
+        from coc_tracker.report import build_report
+        rep = {m["tag"]: m for m in build_report(db, CLAN, days=30, wars_n=10)["members"]}
+        self.assertEqual((rep["#A"]["attacks_used"], rep["#A"]["attacks_avail"]), (1, 1))
+        self.assertEqual((rep["#B"]["attacks_used"], rep["#B"]["attacks_avail"]), (0, 0))
+
     def test_attack_first_seen_is_kept_on_update(self):
         db = dbmod.connect(":memory:")
         w = war_payload("inWar", our_attacks={"#A": [attack("#A", 1, 2, 80.0)]})

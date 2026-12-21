@@ -183,7 +183,8 @@ def activity_levels(db, clan_tag, tags, now_iso=None):
             season[r["tag"]]["war"] = r["n"]
     # attacchi a disposizione nella stagione (guerre in cui il membro era schierato)
     for r in db.execute(
-        """SELECT wm.tag, SUM(w.attacks_per_member) AS n FROM war_members wm
+        # guerre "partial" (prese dal registro): disponibili = attacchi visti, nessun mancato inventato
+        """SELECT wm.tag, SUM(CASE WHEN w.partial THEN wm.attacks_used ELSE w.attacks_per_member END) AS n FROM war_members wm
            JOIN wars w ON w.war_key = wm.war_key
            WHERE w.clan_tag = ? AND COALESCE(w.start_time, w.preparation_start) >= ?
              AND w.state IN ('inWar', 'warEnded')
@@ -362,10 +363,10 @@ def member(db, clan_tag, tag, days=30, tz_minutes=0):
             last_activity = cur["taken_at"]
 
     wars = _rows(db.execute(
-        """SELECT w.war_key, w.war_type, w.state, w.opponent_name, w.start_time, w.result,
+        """SELECT w.war_key, w.war_type, w.state, w.partial, w.opponent_name, w.start_time, w.result,
                   w.attacks_per_member, wm.map_position, wm.town_hall, wm.attacks_used
            FROM war_members wm JOIN wars w ON w.war_key = wm.war_key
-           WHERE w.clan_tag = ? AND wm.tag = ? ORDER BY w.preparation_start DESC LIMIT 40""",
+           WHERE w.clan_tag = ? AND wm.tag = ? ORDER BY COALESCE(w.preparation_start, w.start_time) DESC LIMIT 40""",
         (clan_tag, tag),
     ))
     attacks = {}
@@ -457,13 +458,13 @@ def attack_stats(db, clan_tag, days=30, tz_minutes=0):
     missed = dict(db.execute(
         """SELECT wm.tag, SUM(w.attacks_per_member - wm.attacks_used) FROM war_members wm
            JOIN wars w ON w.war_key = wm.war_key
-           WHERE w.clan_tag = ? AND w.state = 'warEnded' AND w.start_time >= ?
+           WHERE w.clan_tag = ? AND w.state = 'warEnded' AND NOT w.partial AND w.start_time >= ?
            GROUP BY wm.tag""",
         (clan_tag, since),
     ).fetchall())
     # attacchi a disposizione: guerre del periodo in cui il giocatore era schierato (esclusa la preparazione)
     available = dict(db.execute(
-        """SELECT wm.tag, SUM(w.attacks_per_member) FROM war_members wm
+        """SELECT wm.tag, SUM(CASE WHEN w.partial THEN wm.attacks_used ELSE w.attacks_per_member END) FROM war_members wm
            JOIN wars w ON w.war_key = wm.war_key
            WHERE w.clan_tag = ? AND w.state IN ('inWar', 'warEnded') AND w.start_time >= ?
            GROUP BY wm.tag""",
@@ -500,7 +501,7 @@ def attack_stats(db, clan_tag, days=30, tz_minutes=0):
 def wars(db, clan_tag, limit=100):
     clan_tag = normalize_tag(clan_tag)
     items = _rows(db.execute(
-        "SELECT * FROM wars WHERE clan_tag = ? ORDER BY preparation_start DESC LIMIT ?", (clan_tag, limit)
+        "SELECT * FROM wars WHERE clan_tag = ? ORDER BY COALESCE(preparation_start, start_time) DESC LIMIT ?", (clan_tag, limit)
     ))
     ended = [w for w in items if w["state"] == "warEnded"]
     return {
