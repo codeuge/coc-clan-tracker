@@ -13,7 +13,7 @@ name: Aggiorna sito
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # ogni 30 minuti (repository pubblico: minuti di Actions gratuiti)
+    - cron: "13,43 * * * *"   # ogni 30 minuti (repository pubblico: minuti di Actions gratuiti)
   workflow_dispatch:
   push:
     branches: [main]
