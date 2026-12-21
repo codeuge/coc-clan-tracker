@@ -189,7 +189,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, input:focus-vis
 /* =====================================================================
    Intestazione (sempre scura: ancora visiva della pagina)
    ===================================================================== */
-.top {
+header.top {
   position: sticky; top: 0; z-index: 5;
   background: var(--header-bg);
   color: var(--header-ink);
