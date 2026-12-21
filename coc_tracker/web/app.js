@@ -1507,8 +1507,8 @@ async function viewHome() {
         h('h1', { class: 'home-title' }, c.name),
         h('p', { class: 'home-lead' }, 'Un clan attivo, sempre in guerra.'),
         h('a', { class: 'btn primary home-cta', href: '#/panoramica' }, 'Entra nel tracker', icon('arrow'))),
-      block('shield', 'Facciamo sempre la CWL e guerre di continuo.', war),
-      block('trophy', 'Completiamo sempre i Giochi del Clan e ogni weekend attacchiamo la capitale.', capital),
+      block('shield', 'Facciamo ogni mese CWL e guerre tutti i giorni.', war),
+      block('trophy', 'Completiamo sempre i Giochi del Clan e gli assalti della capitale.', capital),
     ],
   };
 }
