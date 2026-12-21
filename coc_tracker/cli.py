@@ -117,6 +117,21 @@ def cmd_export(args):
     print(f"Sito statico in {os.path.abspath(args.out)} ({r['files']} file di dati)")
 
 
+def cmd_roster(args):
+    from .roster import decode_roster, save_official
+    if args.action == "clear":
+        if os.path.exists(args.file):
+            os.remove(args.file)
+        print("Roster ufficiale rimosso.")
+        return
+    roster = decode_roster(args.text or "")
+    if not roster:
+        sys.exit("Link o codice del roster non valido.")
+    save_official(args.file, roster)
+    n = {k: sum(1 for v in roster.values() if v == k) for k in ("t", "s", "c")}
+    print(f"Roster ufficiale salvato: {n['t']} titolari, {n['s']} sostituti, {n['c']} convocati.")
+
+
 def cmd_serve(args):
     from .web import serve
     factory = _client if os.environ.get("COC_API_TOKEN") else None
@@ -162,6 +177,12 @@ def build_parser():
     e.add_argument("--keep-days", type=int, default=90, help="Giorni di conservazione indicati nell'informativa")
     e.set_defaults(func=cmd_export)
 
+    o = sub.add_parser("roster", help="Imposta o toglie il roster CWL ufficiale (cwl_roster.json)")
+    o.add_argument("action", choices=["set", "clear"])
+    o.add_argument("text", nargs="?", help="Link di \"Copia link\" o codice del roster (per set)")
+    o.add_argument("--file", default=os.path.join(PROJECT_ROOT, "cwl_roster.json"))
+    o.set_defaults(func=cmd_roster)
+
     v = sub.add_parser("serve", help="Avvia l'interfaccia web")
     v.add_argument("--host", default="127.0.0.1",
                    help="127.0.0.1 = solo questo PC (default); 0.0.0.0 = anche dalla rete locale")
@@ -175,6 +196,8 @@ def main(argv=None):
     load_dotenv(os.path.join(os.getcwd(), ".env"))
     load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
     args = build_parser().parse_args(argv)
+    if args.command == "roster":  # non usa il clan né l'API
+        return args.func(args)
     if not args.clan:
         sys.exit("Manca il tag del clan: usa --clan o imposta COC_CLAN_TAG nel file .env.")
     args.clan = normalize_tag(args.clan)
