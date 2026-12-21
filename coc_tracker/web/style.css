@@ -577,6 +577,16 @@ tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
 @media (max-width: 760px) {
   .top-inner, .page { padding-left: 16px; padding-right: 16px; }
+  /* header su telefono: nome del clan + tema sulla prima riga, menu a icone equidistanti sotto */
+  .top-inner { gap: 6px 12px; padding-top: 8px; padding-bottom: 10px; }
+  .brand { flex: 1; min-width: 0; padding: 4px 0; }
+  .brand > div { min-width: 0; }
+  #clan-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .theme-btn { order: 1; }
+  nav { order: 2; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px;
+    padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  nav a { justify-content: center; padding: 11px 0; }
+  nav a svg.i { width: 18px; height: 18px; }
   nav a span { display: none; }
   .scoreboard { grid-template-columns: 1fr; text-align: center; gap: 8px; }
   .scoreboard .side.them { text-align: center; }
