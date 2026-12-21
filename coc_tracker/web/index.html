@@ -6,20 +6,24 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Clan tracker</title>
+<!-- Tema scelto con il pulsante (memoria locale del browser), applicato prima del CSS per evitare lampi. -->
+<script>try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="preload" href="static/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
 <header class="top">
   <div class="top-inner">
-    <div class="brand">
+    <a class="brand" href="#/" aria-label="Home">
       <img id="badge" alt="" hidden>
       <div>
         <div id="clan-name" class="clan-name">Clan tracker</div>
         <div id="clan-meta" class="small"></div>
       </div>
-    </div>
+    </a>
     <nav id="nav" aria-label="Sezioni">
-      <a href="#/" data-route="" data-icon="grid"><span>Panoramica</span></a>
+      <a href="#/" data-route="" data-icon="home"><span>Home</span></a>
+      <a href="#/panoramica" data-route="panoramica" data-icon="grid"><span>Panoramica</span></a>
       <a href="#/membri" data-route="membri" data-icon="users"><span>Membri</span></a>
       <a href="#/statistiche" data-route="statistiche" data-icon="target"><span>Statistiche attacchi</span></a>
       <a href="#/cwl" data-route="cwl" data-icon="flag"><span>CWL</span></a>
@@ -27,6 +31,7 @@
       <a href="#/raid" data-route="raid" data-icon="coins"><span>Raid</span></a>
       <a href="#/movimenti" data-route="movimenti" data-icon="repeat"><span>Movimenti</span></a>
     </nav>
+    <button type="button" id="theme" class="theme-btn" aria-label="Cambia tema"></button>
   </div>
 </header>
 <div class="page">

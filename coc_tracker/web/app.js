@@ -198,6 +198,11 @@ function inactiveInfo(members) {
 /* ---------- icone (tracciati in stile Feather, MIT) ---------- */
 
 const ICONS = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+  arrow: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
@@ -316,7 +321,8 @@ async function api(path, params = {}) {
 }
 
 const ROUTES = {
-  '': viewOverview,
+  '': viewHome,
+  panoramica: viewOverview,
   membri: viewMembers,
   membro: viewMember,
   statistiche: viewStats,
@@ -334,7 +340,8 @@ async function render() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [route, ...rest] = raw.split('/');
   const arg = rest.length ? decodeURIComponent(rest.join('/')) : null;
-  const fn = ROUTES[route] || viewOverview;
+  const fn = ROUTES[route] || viewHome;
+  document.body.dataset.route = ROUTES[route] ? route : '';
   const nav = PARENT[route] || route;
   document.querySelectorAll('#nav a').forEach((a) => {
     const on = a.dataset.route === nav;
@@ -356,6 +363,7 @@ async function render() {
     main.replaceChildren(...[v.body].flat(Infinity).filter(Boolean));
     state.charts = [...main.querySelectorAll('.chart')].filter((el) => el._chart);
     drawCharts();
+    animatePage(main);
     document.title = `${v.title} · ${state.clanName || 'Clan tracker'}`;
     if (!STATIC) document.getElementById('updated').textContent = `Aggiornato alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
   } catch (e) {
@@ -367,6 +375,68 @@ async function render() {
     if (token === state.token) main.classList.remove('loading');
   }
 }
+
+/* =====================================================================
+   Animazioni: ingresso della pagina, comparsa allo scorrimento, contatori.
+   Con "riduci animazioni" del sistema (o senza IntersectionObserver) tutto è visibile subito.
+   ===================================================================== */
+
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const CAN_ANIMATE = () => !REDUCED.matches && 'IntersectionObserver' in window;
+const NUMBER_RE = /^(-?)([\d.]+)(?:,(\d+))?(%?)$/;
+
+/** Fa salire un numero formattato all'italiana ("1.234", "9,4", "87%") da 0 al valore; alla fine il testo è identico all'originale. */
+function countUp(el) {
+  const text = el.textContent.trim();
+  const m = NUMBER_RE.exec(text);
+  if (!m || el.dataset.counted) return;
+  el.dataset.counted = '1';
+  const decimals = m[3] ? m[3].length : 0;
+  const target = Number(`${m[1]}${m[2].replace(/\./g, '')}.${m[3] || 0}`);
+  if (!Number.isFinite(target) || target === 0) return;
+  const f = new Intl.NumberFormat('it-IT', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const start = performance.now(), dur = 700;
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / dur);
+    if (k >= 1 || !el.isConnected) { el.textContent = text; return; }
+    el.textContent = `${f.format(target * (1 - (1 - k) ** 3))}${m[4]}`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+let revealObserver = null;
+function animatePage(root) {
+  root.classList.remove('enter');
+  void root.offsetWidth; // riavvia l'animazione di ingresso
+  root.classList.add('enter');
+  if (revealObserver) revealObserver.disconnect();
+  if (!CAN_ANIMATE()) return;
+  const items = root.querySelectorAll('.home-hero, .home-block, .tile, .card');
+  let batch = 0, resetTimer = null; // elementi che compaiono insieme entrano a scalare (40 ms l'uno, massimo 8)
+  revealObserver = new IntersectionObserver((entries) => {
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { batch = 0; }, 150);
+    entries.filter((e) => e.isIntersecting).forEach((e) => {
+      const el = e.target;
+      el.style.setProperty('--delay', `${Math.min(batch++, 8) * 40}ms`);
+      el.classList.add('in');
+      el.querySelectorAll('[data-count], .tile .v:not(.text)').forEach(countUp);
+      if (el.matches('[data-count], .tile .v:not(.text)')) countUp(el);
+      revealObserver.unobserve(el);
+    });
+  }, { rootMargin: '0px 0px -6% 0px' });
+  items.forEach((el) => { el.classList.add('reveal'); revealObserver.observe(el); });
+}
+
+/* Header: ombra più marcata e stemma più piccolo quando la pagina scorre. */
+const topBar = document.querySelector('header.top');
+let scrolledTick = false;
+window.addEventListener('scroll', () => {
+  if (scrolledTick) return;
+  scrolledTick = true;
+  requestAnimationFrame(() => { topBar.classList.toggle('scrolled', window.scrollY > 8); scrolledTick = false; });
+}, { passive: true });
 
 async function loadHeader() {
   try {
@@ -1413,6 +1483,37 @@ function cwlRoster(d, sharedRoster, official = null) {
 }
 
 /* =====================================================================
+   Home: pagina di benvenuto per chi arriva (dati aggregati del clan, nessun nome)
+   ===================================================================== */
+
+async function viewHome() {
+  const c = (await api('overview')).clan;
+  const stat = (value, label, count = false) => (value === null || value === undefined || value === '' ? null
+    : h('div', { class: 'home-stat' },
+      h('b', count ? { 'data-count': String(value) } : {}, count ? fmt(value) : value),
+      h('span', {}, label)));
+  const war = [stat(c.war_wins, 'guerre vinte', true), stat(c.war_win_streak, 'vittorie di fila', true), stat(c.war_league, 'lega CWL')].filter(Boolean);
+  const capital = [stat(c.capital_league, 'lega della capitale')].filter(Boolean);
+  const block = (iconName, text, stats) => h('section', { class: 'home-block reveal' },
+    h('div', { class: 'home-icon' }, icon(iconName)),
+    h('div', { class: 'home-copy' }, h('p', { class: 'home-text' }, text),
+      stats.length ? h('div', { class: 'home-stats' }, ...stats) : null));
+  return {
+    title: 'Home',
+    body: [
+      h('section', { class: 'home-hero' },
+        c.badge_url ? h('img', { class: 'home-badge', src: c.badge_url, alt: '' }) : null,
+        h('div', { class: 'home-eyebrow' }, 'Clan · Clash of Clans'),
+        h('h1', { class: 'home-title' }, c.name),
+        h('p', { class: 'home-lead' }, 'Un clan attivo, sempre in guerra.'),
+        h('a', { class: 'btn primary home-cta', href: '#/panoramica' }, 'Entra nel tracker', icon('arrow'))),
+      block('shield', 'Facciamo sempre la CWL e guerre di continuo.', war),
+      block('trophy', 'Completiamo sempre i Giochi del Clan e ogni weekend attacchiamo la capitale.', capital),
+    ],
+  };
+}
+
+/* =====================================================================
    Informativa privacy
    ===================================================================== */
 
@@ -1436,7 +1537,7 @@ async function viewPrivacy() {
       sec('Per quanto tempo',
         `I dati vengono cancellati automaticamente dopo ${keep} giorni. Chi lascia il clan viene cancellato del tutto ${keep} giorni dopo l'ultima volta in cui è stato visto.`),
       sec('Cookie e memoria del browser',
-        `Il roster CWL ufficiale contiene solo tag di giocatori, è pubblicato dai gestori del sito e non viene mostrato oltre i ${keep} giorni. Il sito non usa cookie, statistiche di visita, pubblicità o servizi di terze parti. Nella memoria locale del tuo browser restano solo il periodo scelto (7, 30 o 90 giorni) e il roster CWL che hai spuntato: non vengono mai inviati a nessuno e puoi cancellarli dalle impostazioni del browser.`),
+        `Il roster CWL ufficiale contiene solo tag di giocatori, è pubblicato dai gestori del sito e non viene mostrato oltre i ${keep} giorni. Il sito non usa cookie, statistiche di visita, pubblicità o servizi di terze parti. Nella memoria locale del tuo browser restano solo il periodo scelto (7, 30 o 90 giorni), il tema scelto e il roster CWL che hai preparato: non vengono mai inviati a nessuno e puoi cancellarli dalle impostazioni del browser.`),
       sec('Hosting',
         'Il sito è ospitato da GitHub Pages (GitHub, Inc.), che per motivi di sicurezza può registrare l\'indirizzo IP di chi visita. Vedi l\'informativa privacy di GitHub.'),
       sec('I tuoi diritti',
@@ -1451,6 +1552,28 @@ async function viewPrivacy() {
    ===================================================================== */
 
 document.querySelectorAll('[data-icon]').forEach((el) => el.prepend(icon(el.dataset.icon)));
+/* Tema: automatico (sistema), chiaro o scuro; scelta salvata nella memoria locale del browser. */
+const THEMES = { auto: ['monitor', 'Tema automatico'], light: ['sun', 'Tema chiaro'], dark: ['moon', 'Tema scuro'] };
+const NEXT_THEME = { auto: 'light', light: 'dark', dark: 'auto' };
+function currentTheme() {
+  try { const t = localStorage.getItem('theme'); return THEMES[t] ? t : 'auto'; } catch (e) { return 'auto'; }
+}
+function applyTheme(t) {
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const btn = document.getElementById('theme');
+  const [ic, label] = THEMES[t];
+  btn.replaceChildren(icon(ic));
+  btn.title = `${label} · clic per cambiare`;
+  btn.setAttribute('aria-label', `${label}. Cambia tema`);
+}
+document.getElementById('theme').addEventListener('click', () => {
+  const t = NEXT_THEME[currentTheme()];
+  try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* memoria non disponibile */ }
+  applyTheme(t);
+  drawCharts();
+});
+applyTheme(currentTheme());
+
 document.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => {
   state.days = Number(b.dataset.days);
   localStorage.setItem('days', state.days);
