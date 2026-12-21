@@ -111,6 +111,12 @@ class WebApiTest(unittest.TestCase):
         e = self.api("/api/events?days=30")
         self.assertEqual(e["events"], [])
 
+    def test_font_served_as_woff2(self):
+        status, ctype, body = self.get("/static/inter.woff2")
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "font/woff2")
+        self.assertEqual(body[:4], b"wOF2")
+
     def test_roster_route_without_file(self):
         self.assertEqual(self.api("/api/roster"), {"roster": {}, "published_at": None})
 

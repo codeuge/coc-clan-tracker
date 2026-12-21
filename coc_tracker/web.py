@@ -15,6 +15,7 @@ from .privacy import KEEP_DAYS, load_excluded
 from .roster import official_payload
 from .tracker import take_snapshot
 
+mimetypes.add_type("font/woff2", ".woff2")  # Windows non lo conosce sempre
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
 

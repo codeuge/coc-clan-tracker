@@ -1,3 +1,12 @@
+/* Inter (SIL OFL 1.1, vedi inter-LICENSE.txt), salvato nel sito: nessuna richiesta esterna. */
+@font-face {
+  font-family: "Inter";
+  src: url("inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* =====================================================================
    Token — tema chiaro
    ===================================================================== */
@@ -111,7 +120,7 @@
 html { scroll-padding-top: calc(var(--header-h) + 16px); scrollbar-gutter: stable; }
 body {
   margin: 0;
-  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 14px/1.5 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   background: var(--page);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;

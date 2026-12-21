@@ -107,6 +107,11 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(site["keep_days"], 90)
         self.assertIn("generated_at", site)
 
+    def test_font_is_local(self):
+        with open(os.path.join(self.out, "static", "inter.woff2"), "rb") as f:
+            self.assertEqual(f.read(4), b"wOF2")
+        self.assertIn("SIL OPEN FONT LICENSE", self.read("static", "inter-LICENSE.txt").upper())
+
     def test_roster_written(self):
         self.assertEqual(self.data("roster.json"), {"roster": {}, "published_at": None})
         official = {"roster": {"#AAA": "t"}, "published_at": "2026-12-21T10:00:00Z"}
