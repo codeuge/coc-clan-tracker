@@ -527,6 +527,13 @@ td b.missing { color: var(--yellow); }
 .tabs .tab { padding: 7px 14px; border-radius: var(--radius-sm); font-weight: 600; font-size: 13.5px;
   color: var(--ink-2); text-decoration: none; border: 1px solid var(--border); background: var(--surface); }
 .tabs .tab.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.cwl-nav { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.cwl-nav .tabs { margin-bottom: 0; }
+.tabs-row .cwl-nav { flex: 1; }
+.tabs.sub { gap: 2px; border-bottom: 1px solid var(--border); }
+.tabs.sub .tab { padding: 6px 12px; font-size: 13px; background: transparent; border: 0;
+  border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; }
+.tabs.sub .tab.on { background: transparent; color: var(--ink); border-bottom-color: var(--accent); }
 .tabs-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* Ruolo in CWL: un colore per ruolo, preso dalla palette del tema (chiaro e scuro) */

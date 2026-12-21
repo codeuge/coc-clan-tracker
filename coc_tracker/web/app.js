@@ -1233,10 +1233,17 @@ function statusSelect(value, onChange, who) {
 /** Etichetta colorata di sola lettura. */
 const statusPill = (k) => h('span', { class: `st-pill ${stClass(k)}` }, h('span', { class: 'st-dot' }), CWL_STATUS[k] ? CWL_STATUS[k].one : 'Non assegnato');
 
+/** Schede CWL: Ufficiale · Crea un roster (con le sotto-schede Selezione e Roster). active: 'official' | 'sel' | 'roster' | null. */
 function cwlTabs(active) {
   const tab = (href, label, on) => h('a', { class: `tab${on ? ' on' : ''}`, href, 'aria-current': on ? 'page' : null }, label);
-  return h('nav', { class: 'tabs', 'aria-label': 'CWL' }, tab('#/cwl', 'Ufficiale', active === 'official'),
-    tab('#/cwl/selezione', 'Selezione', active === 'sel'), tab('#/cwl/roster', 'Roster', active === 'roster'));
+  const creating = active === 'sel' || active === 'roster';
+  return h('div', { class: 'cwl-nav' },
+    h('nav', { class: 'tabs', 'aria-label': 'CWL' },
+      tab('#/cwl', 'Ufficiale', active === 'official'),
+      tab('#/cwl/selezione', 'Crea un roster', creating)),
+    creating ? h('nav', { class: 'tabs sub', 'aria-label': 'Crea un roster' },
+      tab('#/cwl/selezione', 'Selezione', active === 'sel'),
+      tab('#/cwl/roster', 'Roster', active === 'roster')) : null);
 }
 
 async function viewCwl(arg) {

@@ -59,9 +59,9 @@ Apre <http://localhost:8787> con:
   molto attivo) e un punteggio di stagione da 1 a 10.
 - **Statistiche attacchi:** stelle, distruzione media, % di 3 stelle contro TH uguale, superiore
   o inferiore, attacchi mancati e un indice CWL da 1 a 10 per scegliere chi schierare in Lega.
-- **CWL:** scheda **Ufficiale** con il roster scelto dai capi (vedi sotto), scheda **Selezione**
-  per assegnare titolari, sostituti e convocati (con indice CWL e attacchi) e scheda **Roster** con
-  i selezionati, l'indice medio e i municipi. Le scelte restano salvate solo nel browser;
+- **CWL:** scheda **Ufficiale** con il roster scelto dai capi (vedi sotto) e scheda **Crea un roster**,
+  con le sotto-schede **Selezione** per assegnare titolari, sostituti e convocati (con indice CWL e
+  attacchi) e **Roster** con i selezionati, l'indice medio e i municipi. Le scelte restano salvate solo nel browser;
   "Copia link" crea un indirizzo per condividere il roster.
 - **Guerre:** elenco delle guerre normali e CWL, con il dettaglio attacco per attacco.
 - **Raid:** weekend della Capitale, oro per giocatore e chi non ha attaccato.
@@ -162,7 +162,7 @@ python -m unittest discover -s tests -t .
 Il roster che tutti vedono nella scheda **Ufficiale** è il file `cwl_roster.json` del repository:
 non serve un server né una password, lo aggiorna chi gestisce il repository.
 
-1. Un capo prepara il roster nella scheda **Roster** e manda il link di "Copia link".
+1. Un capo prepara il roster in **Crea un roster** e manda il link di "Copia link" (sotto-scheda Roster).
 2. Chi gestisce il sito lo salva e lo invia su GitHub:
 
    ```
