@@ -107,7 +107,8 @@
    Base
    ===================================================================== */
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--header-h) + 16px); }
+/* Spazio della barra di scorrimento sempre riservato: il layout non si sposta tra pagine corte e lunghe. */
+html { scroll-padding-top: calc(var(--header-h) + 16px); scrollbar-gutter: stable; }
 body {
   margin: 0;
   font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
