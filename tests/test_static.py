@@ -124,6 +124,8 @@ class ExportTest(unittest.TestCase):
         with open(os.path.join(self.out, "static", "badge.png"), "rb") as f:
             self.assertEqual(f.read(), b"PNG")
         self.assertEqual(self.data("overview-30.json")["clan"]["badge_url"], "static/badge.png")
+        # favicon = stemma del clan, copia locale
+        self.assertIn('<link rel="icon" type="image/png" href="static/badge.png">', self.read("index.html"))
         for root, _, files in os.walk(os.path.join(self.out, "data")):
             for name in files:
                 with open(os.path.join(root, name), encoding="utf-8") as f:
@@ -137,6 +139,8 @@ class ExportTest(unittest.TestCase):
             with open(os.path.join(d, "data", "overview-30.json"), encoding="utf-8") as f:
                 self.assertIsNone(json.load(f)["clan"]["badge_url"])
             self.assertFalse(os.path.exists(os.path.join(d, "static", "badge.png")))
+            with open(os.path.join(d, "index.html"), encoding="utf-8") as f:
+                self.assertNotIn('rel="icon"', f.read())
 
     def test_reexport_removes_stale_files(self):
         with tempfile.TemporaryDirectory() as d:

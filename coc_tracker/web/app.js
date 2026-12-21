@@ -446,7 +446,14 @@ async function loadHeader() {
     document.getElementById('clan-name').textContent = c.name;
     document.getElementById('clan-meta').textContent = `${c.clan_tag} · livello ${c.level} · dati di ${ago(c.taken_at)}`;
     const badge = document.getElementById('badge');
-    if (c.badge_url) { badge.src = c.badge_url; badge.hidden = false; }
+    if (c.badge_url) {
+      badge.src = c.badge_url; badge.hidden = false;
+      // favicon = stemma del clan: segue lo stemma attuale anche se cambia
+      let fav = document.querySelector('link[rel="icon"]');
+      if (!fav) { fav = document.createElement('link'); fav.rel = 'icon'; document.head.appendChild(fav); }
+      fav.type = 'image/png';
+      fav.href = c.badge_url;
+    }
   } catch (e) { /* la vista mostra già l'errore */ }
 }
 

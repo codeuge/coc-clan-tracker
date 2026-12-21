@@ -67,8 +67,6 @@ def export_site(db, clan_tag, out_dir, fetch=_fetch, contact="", keep_days=KEEP_
         shutil.copyfile(os.path.join(STATIC_DIR, name), os.path.join(out_dir, "static", name))
     with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as f:
         html = f.read().replace('<html lang="it">', '<html lang="it" data-static>', 1)
-    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(html)
     with open(os.path.join(out_dir, "robots.txt"), "w", encoding="utf-8") as f:
         f.write("User-agent: *\nDisallow: /\n")
     open(os.path.join(out_dir, ".nojekyll"), "w").close()
@@ -85,6 +83,10 @@ def export_site(db, clan_tag, out_dir, fetch=_fetch, contact="", keep_days=KEEP_
             badge = BADGE_PATH
         except Exception:
             badge = None
+    if badge:  # favicon = stemma del clan (copia locale, nessuna richiesta esterna)
+        html = html.replace("</title>", f'</title>\n<link rel="icon" type="image/png" href="{badge}">', 1)
+    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(html)
 
     # dati
     for days in DAYS:
