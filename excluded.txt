@@ -1,0 +1,4 @@
+# Giocatori esclusi dal tracker (diritto di opposizione / cancellazione, GDPR).
+# Un tag per riga, per esempio:
+#   #ABC123XYZ  # chiesto il 21/12/2026
+# Al giro successivo i loro dati vengono cancellati e non compaiono più sul sito.

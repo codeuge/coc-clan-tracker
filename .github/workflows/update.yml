@@ -1,0 +1,106 @@
+# Ogni 30 minuti: snapshot dall'API di Clash of Clans, pulizia GDPR, sito statico su GitHub Pages.
+# Lo storico (SQLite) vive nel ramo "data", CIFRATO con COC_DB_KEY e sovrascritto a ogni giro:
+# il repository è pubblico, ma il database grezzo non è leggibile e nessuna cronologia si accumula.
+#
+# Da configurare una volta (Settings del repository):
+#   Secrets  → COC_API_TOKEN  chiave creata su developer.clashofclans.com per l'IP 45.79.218.79 (proxy RoyaleAPI)
+#   Secrets  → COC_CLAN_TAG   tag del clan, per esempio #ABC123XYZ
+#   Secrets  → COC_DB_KEY     chiave casuale per cifrare lo storico (la stessa del file .env locale)
+#   Variables → PRIVACY_CONTACT (facoltativa) contatto mostrato nella pagina Privacy
+#   Pages    → Source: GitHub Actions
+
+name: Aggiorna sito
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # ogni 30 minuti (repository pubblico: minuti di Actions gratuiti)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["coc_tracker/**", "excluded.txt", ".github/workflows/update.yml"]
+
+permissions:
+  contents: write   # per aggiornare il ramo data
+  pages: write
+  id-token: write
+
+concurrency:
+  group: aggiorna-sito
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      COC_API_TOKEN: ${{ secrets.COC_API_TOKEN }}
+      COC_CLAN_TAG: ${{ secrets.COC_CLAN_TAG }}
+      COC_API_BASE: https://cocproxy.royaleapi.dev/v1
+      COC_DB_PATH: store/coc_tracker.db
+      COC_PRIVACY_CONTACT: ${{ vars.PRIVACY_CONTACT }}
+      COC_DB_KEY: ${{ secrets.COC_DB_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Controlla la chiave di cifratura
+        run: |
+          if [ -z "$COC_DB_KEY" ]; then
+            echo "::error::Manca il secret COC_DB_KEY: senza chiave lo storico non viene né letto né salvato."
+            exit 1
+          fi
+
+      - name: Recupera lo storico
+        run: |
+          mkdir -p store
+          if git fetch --depth 1 origin data 2>/dev/null; then
+            git show FETCH_HEAD:coc_tracker.db.enc > store/coc_tracker.db.enc
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:COC_DB_KEY \
+              -in store/coc_tracker.db.enc -out store/coc_tracker.db
+            rm store/coc_tracker.db.enc
+            echo "Storico recuperato ($(du -h store/coc_tracker.db | cut -f1))"
+          else
+            echo "Nessuno storico: si parte da zero"
+          fi
+
+      - name: Snapshot
+        id: snapshot
+        continue-on-error: true   # se l'API non risponde, si pubblica comunque l'ultimo storico
+        run: python -m coc_tracker snapshot
+
+      - name: Avviso se lo snapshot è fallito
+        if: steps.snapshot.outcome == 'failure'
+        run: echo "::warning::Snapshot non riuscito: pubblico i dati già salvati."
+
+      - name: Pulizia GDPR (90 giorni, giocatori esclusi)
+        run: python -m coc_tracker purge --keep-days 90 --excluded excluded.txt
+
+      - name: Salva lo storico cifrato nel ramo data
+        run: |
+          mkdir -p vault
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:COC_DB_KEY \
+            -in store/coc_tracker.db -out vault/coc_tracker.db.enc
+          cd vault
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coc_tracker.db.enc
+          git commit -q -m "Storico aggiornato"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          rm -rf .git
+
+      - name: Genera il sito
+        run: python -m coc_tracker export --out site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

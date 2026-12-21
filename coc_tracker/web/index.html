@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Clan tracker</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <img id="badge" alt="" hidden>
+      <div>
+        <div id="clan-name" class="clan-name">Clan tracker</div>
+        <div id="clan-meta" class="small"></div>
+      </div>
+    </div>
+    <nav id="nav" aria-label="Sezioni">
+      <a href="#/" data-route="" data-icon="grid"><span>Panoramica</span></a>
+      <a href="#/membri" data-route="membri" data-icon="users"><span>Membri</span></a>
+      <a href="#/statistiche" data-route="statistiche" data-icon="target"><span>Statistiche attacchi</span></a>
+      <a href="#/cwl" data-route="cwl" data-icon="flag"><span>CWL</span></a>
+      <a href="#/guerre" data-route="guerre" data-icon="shield"><span>Guerre</span></a>
+      <a href="#/raid" data-route="raid" data-icon="coins"><span>Raid</span></a>
+      <a href="#/movimenti" data-route="movimenti" data-icon="repeat"><span>Movimenti</span></a>
+    </nav>
+  </div>
+</header>
+<div class="page">
+  <div class="page-head">
+    <div class="titles">
+      <div id="page-back"></div>
+      <h1 id="page-title"></h1>
+      <div id="page-sub" class="sub"></div>
+    </div>
+    <div class="controls">
+      <span id="updated"></span>
+      <div class="seg" role="radiogroup" aria-label="Periodo">
+        <button type="button" data-days="7" role="radio">7 giorni</button>
+        <button type="button" data-days="30" role="radio">30 giorni</button>
+        <button type="button" data-days="90" role="radio">90 giorni</button>
+      </div>
+      <button type="button" id="refresh" class="btn" title="Scarica subito i dati aggiornati da Clash of Clans" data-icon="refresh"><span>Aggiorna</span></button>
+    </div>
+  </div>
+  <main id="view" aria-live="polite"></main>
+  <footer class="foot small">
+    <a href="#/privacy">Privacy</a> · Nessun cookie, nessun tracciamento.
+    <div>Questo materiale non è ufficiale e non è approvato da Supercell. Per maggiori informazioni consulta la
+      <a href="https://www.supercell.com/fan-content-policy" rel="noopener noreferrer" target="_blank">politica di Supercell sui contenuti dei fan</a>.</div>
+  </footer>
+</div>
+<div id="tooltip" class="tooltip" role="status" hidden></div>
+<script src="static/app.js"></script>
+</body>
+</html>
