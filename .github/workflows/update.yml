@@ -76,7 +76,8 @@ jobs:
 
       - name: Avviso se lo snapshot è fallito
         if: steps.snapshot.outcome == 'failure'
-        run: echo "::warning::Snapshot non riuscito: pubblico i dati già salvati."
+        run: |
+          echo "::warning::Snapshot non riuscito, pubblico i dati già salvati."
 
       - name: Pulizia GDPR (90 giorni, giocatori esclusi)
         run: python -m coc_tracker purge --keep-days 90 --excluded excluded.txt
