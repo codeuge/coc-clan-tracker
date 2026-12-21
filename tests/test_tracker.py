@@ -243,7 +243,8 @@ class StaleWarTest(unittest.TestCase):
 
     def war(self):
         return self.db.execute("SELECT state, result, clan_stars, clan_destruction, clan_attacks, "
-                               "opponent_stars, opponent_destruction FROM wars").fetchone()
+                               "opponent_stars, opponent_destruction, partial FROM wars "
+                               "WHERE opponent_tag = '#OPP'").fetchone()
 
     def test_stale_war_closed_from_war_log(self):
         client = FakeClient(self.clan, war_log=[self.LOG_ITEM])
@@ -274,11 +275,45 @@ class StaleWarTest(unittest.TestCase):
         take_snapshot(client, self.db, CLAN, now="2026-12-05T00:00:00Z")  # orologi sfasati
         self.assertEqual(self.war()["state"], "inWar")
 
-    def test_war_log_not_read_when_nothing_is_stale(self):
-        client = FakeClient(self.clan, war=war_payload("inWar"))
-        take_snapshot(client, self.db, CLAN, now="2026-12-02T18:00:00Z")
-        self.assertEqual(client.war_log_calls, 0)
-        self.assertEqual(self.war()["state"], "inWar")
+    def test_closed_war_is_partial_when_log_has_more_attacks(self):
+        # visti 0 attacchi, il registro ne conta 4: il dettaglio per giocatore è incompleto
+        take_snapshot(FakeClient(self.clan, war_log=[self.LOG_ITEM]), self.db, CLAN, now="2026-12-05T00:00:00Z")
+        self.assertEqual(self.war()["partial"], 1)
+
+    def test_closed_war_is_complete_when_all_attacks_were_seen(self):
+        item = {**self.LOG_ITEM, "clan": {**self.LOG_ITEM["clan"], "attacks": 0}}
+        take_snapshot(FakeClient(self.clan, war_log=[item]), self.db, CLAN, now="2026-12-05T00:00:00Z")
+        self.assertEqual(self.war()["partial"], 0)
+
+    def test_war_missing_from_log_is_partial(self):
+        take_snapshot(FakeClient(self.clan, war_log=[]), self.db, CLAN, now="2026-12-05T00:00:00Z")
+        self.assertEqual(self.war()["partial"], 1)
+
+    NEW_ITEM = {"result": "win", "endTime": "20261205T100000.000Z", "teamSize": 15, "attacksPerMember": 2,
+                "clan": {"tag": CLAN, "stars": 45, "destructionPercentage": 100.0, "attacks": 28},
+                "opponent": {"tag": "#NEW", "name": "Nuovi", "stars": 30, "destructionPercentage": 88.0}}
+
+    def test_wars_missed_by_the_tracker_are_imported_from_log(self):
+        take_snapshot(FakeClient(self.clan, war_log=[self.LOG_ITEM, self.NEW_ITEM]), self.db, CLAN,
+                      now="2026-12-06T00:00:00Z")
+        w = self.db.execute("SELECT * FROM wars WHERE opponent_tag = '#NEW'").fetchone()
+        self.assertEqual((w["war_type"], w["state"], w["result"], w["partial"]), ("regular", "warEnded", "win", 1))
+        self.assertEqual((w["opponent_name"], w["team_size"], w["attacks_per_member"]), ("Nuovi", 15, 2))
+        self.assertEqual((w["clan_stars"], w["clan_destruction"], w["clan_attacks"]), (45, 100.0, 28))
+        self.assertEqual((w["opponent_stars"], w["opponent_destruction"]), (30, 88.0))
+        self.assertEqual((w["start_time"], w["end_time"]), ("2026-12-04T10:00:00Z", "2026-12-05T10:00:00Z"))
+        # la guerra già nota non viene duplicata, neanche ripetendo lo snapshot
+        take_snapshot(FakeClient(self.clan, war_log=[self.LOG_ITEM, self.NEW_ITEM]), self.db, CLAN,
+                      now="2026-12-06T00:30:00Z")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wars").fetchone()[0], 2)
+
+    def test_log_wars_before_tracking_and_cwl_entries_are_not_imported(self):
+        before = {**self.NEW_ITEM, "endTime": "20261125T100000.000Z", "opponent": {**self.NEW_ITEM["opponent"], "tag": "#OLD"}}
+        cwl = {"endTime": "20261205T100000.000Z", "teamSize": 15, "attacksPerMember": 1,
+               "clan": {"tag": CLAN, "stars": 300, "destructionPercentage": 600.0, "attacks": 100}, "opponent": {}}
+        take_snapshot(FakeClient(self.clan, war_log=[self.LOG_ITEM, before, cwl]), self.db, CLAN,
+                      now="2026-12-06T00:00:00Z")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wars").fetchone()[0], 1)
 
 
 if __name__ == "__main__":

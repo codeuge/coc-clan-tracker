@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS wars (
     opponent_destruction  REAL,
     opponent_attacks      INTEGER,
     result                TEXT,               -- 'win' | 'lose' | 'tie' | NULL
-    updated_at            TEXT
+    updated_at            TEXT,
+    partial               INTEGER NOT NULL DEFAULT 0  -- 1 = attacchi dei singoli incompleti (guerra presa dal registro)
 );
 
 CREATE TABLE IF NOT EXISTS war_members (
@@ -167,4 +168,7 @@ def _migrate(conn):
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(war_attacks)")}
     if "first_seen" not in cols:
         conn.execute("ALTER TABLE war_attacks ADD COLUMN first_seen TEXT")
+        conn.commit()
+    if "partial" not in {r["name"] for r in conn.execute("PRAGMA table_info(wars)")}:
+        conn.execute("ALTER TABLE wars ADD COLUMN partial INTEGER NOT NULL DEFAULT 0")
         conn.commit()

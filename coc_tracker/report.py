@@ -118,7 +118,7 @@ def build_report(db, clan_tag, days=30, wars_n=10, now=None):
     # Guerre concluse
     wars = db.execute(
         """SELECT * FROM wars WHERE clan_tag = ? AND state = 'warEnded'
-           ORDER BY preparation_start DESC LIMIT ?""",
+           ORDER BY COALESCE(preparation_start, start_time) DESC LIMIT ?""",
         (clan_tag, wars_n),
     ).fetchall()
     war_keys = [w["war_key"] for w in wars]
@@ -126,7 +126,7 @@ def build_report(db, clan_tag, days=30, wars_n=10, now=None):
         ph = ",".join("?" * len(war_keys))
         for row in db.execute(
             f"""SELECT wm.tag, COUNT(*) AS n, SUM(wm.attacks_used) AS used,
-                       SUM(w.attacks_per_member) AS avail
+                       SUM(CASE WHEN w.partial THEN wm.attacks_used ELSE w.attacks_per_member END) AS avail
                 FROM war_members wm JOIN wars w ON w.war_key = wm.war_key
                 WHERE wm.war_key IN ({ph}) GROUP BY wm.tag""",
             war_keys,
@@ -145,7 +145,7 @@ def build_report(db, clan_tag, days=30, wars_n=10, now=None):
     # Guerra in corso
     live_war = db.execute(
         """SELECT * FROM wars WHERE clan_tag = ? AND state IN ('preparation', 'inWar')
-           ORDER BY preparation_start DESC LIMIT 1""",
+           ORDER BY COALESCE(preparation_start, start_time) DESC LIMIT 1""",
         (clan_tag,),
     ).fetchone()
     live_missing = []

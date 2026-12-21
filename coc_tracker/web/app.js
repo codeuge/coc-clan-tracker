@@ -680,7 +680,7 @@ function scoreboard(w) {
       bar('Distruzione avversario', w.opponent_destruction || 0, 100, `${nf1.format(w.opponent_destruction || 0)}%`, 'them')),
     h('div', { class: 'bars' },
       bar('Attacchi usati', w.clan_attacks || 0, total, `${w.clan_attacks ?? 0} / ${total}`),
-      bar('Attacchi avversari', w.opponent_attacks || 0, total, `${w.opponent_attacks ?? 0} / ${total}`, 'them')),
+      w.opponent_attacks === null && w.partial ? null : bar('Attacchi avversari', w.opponent_attacks || 0, total, `${w.opponent_attacks ?? 0} / ${total}`, 'them')),
   ];
 }
 
@@ -938,7 +938,7 @@ async function viewMember(tag) {
           { label: 'Pos.', num: true, cell: (w) => `#${w.map_position}` },
           { label: 'Attacchi', cell: (w) => (w.attacks.length
             ? w.attacks.map((a) => h('span', { style: { marginRight: '18px' } }, stars(a.stars), h('b', {}, ` ${Math.round(a.destruction)}%`)))
-            : (w.state === 'warEnded' ? status('nessun attacco', 'bad') : DASH)) },
+            : (w.state === 'warEnded' && !w.partial ? status('nessun attacco', 'bad') : DASH)) },
           { label: 'Usati', num: true, cell: (w) => `${w.attacks_used}/${w.attacks_per_member}` },
           { label: 'Esito', cell: (w) => (w.result ? status(...RESULTS[w.result]) : status(WAR_STATES[w.state] || w.state, 'warn')) },
         ],
@@ -998,7 +998,10 @@ async function viewWar(key) {
     sort: (m) => (m.attacks[k] ? m.attacks[k].stars * 1000 + m.attacks[k].destruction : -1),
     cell: (m) => {
       const a = m.attacks[k];
-      if (!a) return w.state === 'warEnded' ? status('mancato', 'bad') : w.state === 'inWar' ? status('da fare', 'warn') : DASH;
+      if (!a) {
+        if (w.state === 'warEnded') return w.partial ? h('span', { class: 'dim' }, 'non registrato') : status('mancato', 'bad');
+        return w.state === 'inWar' ? status('da fare', 'warn') : DASH;
+      }
       const dur = a.duration || 0;
       return [stars(a.stars), h('b', {}, ` ${Math.round(a.destruction)}%`), h('span', { class: 'tag' }, `  ${Math.floor(dur / 60)}:${String(dur % 60).padStart(2, '0')}`)];
     },
@@ -1010,8 +1013,11 @@ async function viewWar(key) {
       `${w.team_size} vs ${w.team_size} · ${fmtDateTime(w.start_time)} – ${fmtDateTime(w.end_time)}`],
     body: [
       card({}, scoreboard(w), h('div', { style: { height: '14px' } })),
+      w.partial ? card({}, body(h('p', { class: 'muted', style: { margin: 0 } },
+        'Risultato preso dal registro guerre del clan: il tracker non ha visto la guerra fino alla fine, ',
+        'quindi gli attacchi dei singoli giocatori sono incompleti e non vengono contati come mancati.'))) : null,
       card({ title: 'Schieramento', sub: 'clicca un giocatore per la sua scheda' }, dataTable({
-        rows: d.lineup, href: (m) => memberHref(m.tag),
+        rows: d.lineup, href: (m) => memberHref(m.tag), emptyText: 'Schieramento non registrato.',
         columns: [
           { label: 'Pos.', num: true, sort: (m) => m.map_position, cell: (m) => h('span', { class: 'dim' }, `#${m.map_position}`) },
           { label: 'Giocatore', sort: (m) => (m.name || '').toLowerCase(), cell: (m) => player(m, { role: false }) },

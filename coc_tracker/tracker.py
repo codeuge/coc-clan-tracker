@@ -195,49 +195,80 @@ def record_war(db, war, clan_tag, war_type, now, war_tag=None):
     return war_key
 
 
-def close_stale_wars(db, client, clan_tag, now):
-    """Chiude le guerre rimaste "in corso" nel database ma già finite (snapshot saltati vicino alla fine).
+def sync_war_log(db, client, clan_tag, now):
+    """Completa le guerre con il registro guerre del clan, per gli snapshot saltati.
 
-    Prende risultato e punteggio finali dal registro guerre del clan: stesso avversario e ora di fine
-    entro un'ora (il registro può differire di qualche secondo dalla guerra in corso);
-    se la guerra non c'è, la segna conclusa senza risultato. Ritorna quante guerre ha chiuso.
-    Un errore dell'API passa al chiamante e le guerre restano com'erano: si riprova al prossimo snapshot.
+    - Chiude le guerre rimaste "in corso" ma già finite, con risultato e punteggio del registro
+      (stesso avversario, fine entro un'ora: il registro può differire di qualche secondo);
+      se nel registro non ci sono le chiude senza risultato.
+    - Aggiunge le guerre normali mai viste dal tracker, finite dopo il primo snapshot.
+    Le guerre completate così sono "partial" se non sono stati visti tutti gli attacchi:
+    gli attacchi mancati dei singoli non vengono contati. Un errore dell'API passa al chiamante
+    senza toccare nulla: si riprova al prossimo snapshot. Ritorna (chiuse, aggiunte).
     """
     our = normalize_tag(clan_tag)
+    log = client.war_log(clan_tag).get("items") or []
+
+    def find(opponent_tag, end_time):
+        end = datetime.fromisoformat(end_time)
+        for item in log:
+            opp = normalize_tag((item.get("opponent") or {}).get("tag") or "")
+            when = parse_api_time(item.get("endTime"))
+            if opp and opp == normalize_tag(opponent_tag or "") and when \
+                    and abs(datetime.fromisoformat(when) - end) <= timedelta(hours=1):
+                return item
+        return None
+
+    closed = 0
     stale = db.execute(
         "SELECT war_key, end_time, opponent_tag FROM wars WHERE clan_tag = ? AND state != 'warEnded' "
         "AND end_time IS NOT NULL AND end_time < ? "
         "AND updated_at != ?",  # mai una guerra che l'API ha appena dato per in corso in questo snapshot
         (our, now, now)).fetchall()
-    if not stale:
-        return 0
-    log = client.war_log(clan_tag).get("items") or []
-
-    def match(war):
-        end = datetime.fromisoformat(war["end_time"])
-        for item in log:
-            opp = normalize_tag((item.get("opponent") or {}).get("tag") or "")
-            when = parse_api_time(item.get("endTime"))
-            if opp and opp == normalize_tag(war["opponent_tag"] or "") and when \
-                    and abs(datetime.fromisoformat(when) - end) <= timedelta(hours=1):
-                return item
-        return None
-
     for war in stale:
-        item = match(war)
+        closed += 1
+        item = find(war["opponent_tag"], war["end_time"])
         if item is None:
-            db.execute("UPDATE wars SET state = 'warEnded', result = NULL, updated_at = ? WHERE war_key = ?",
-                       (now, war["war_key"]))
+            db.execute("UPDATE wars SET state = 'warEnded', result = NULL, partial = 1, updated_at = ? "
+                       "WHERE war_key = ?", (now, war["war_key"]))
             continue
         us, them = item.get("clan") or {}, item.get("opponent") or {}
+        seen = db.execute("SELECT COALESCE(SUM(attacks_used), 0) FROM war_members WHERE war_key = ?",
+                          (war["war_key"],)).fetchone()[0]
         db.execute(
             """UPDATE wars SET state = 'warEnded', result = ?, clan_stars = ?, clan_destruction = ?,
                    clan_attacks = COALESCE(?, clan_attacks), opponent_stars = ?, opponent_destruction = ?,
-                   updated_at = ?
+                   partial = ?, updated_at = ?
                WHERE war_key = ?""",
             (item.get("result"), us.get("stars"), us.get("destructionPercentage"), us.get("attacks"),
-             them.get("stars"), them.get("destructionPercentage"), now, war["war_key"]))
-    return len(stale)
+             them.get("stars"), them.get("destructionPercentage"),
+             1 if (us.get("attacks") or 0) > seen else 0, now, war["war_key"]))
+
+    first = db.execute("SELECT MIN(taken_at) FROM clan_snapshots WHERE clan_tag = ?", (our,)).fetchone()[0]
+    known = db.execute("SELECT opponent_tag, end_time FROM wars WHERE clan_tag = ? AND end_time IS NOT NULL",
+                       (our,)).fetchall()
+    added = 0
+    for item in log:
+        them, us = item.get("opponent") or {}, item.get("clan") or {}
+        end = parse_api_time(item.get("endTime"))
+        if not them.get("tag") or not item.get("result") or not end or not first or end < first or end > now:
+            continue  # voci CWL (senza avversario), guerre prima del tracciamento o voci incomplete
+        opp = normalize_tag(them["tag"])
+        end_dt = datetime.fromisoformat(end)
+        if any(normalize_tag(k["opponent_tag"] or "") == opp
+               and abs(datetime.fromisoformat(k["end_time"]) - end_dt) <= timedelta(hours=1) for k in known):
+            continue
+        start = (end_dt - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")  # giornata di battaglia: 24 h
+        db.execute(
+            """INSERT INTO wars (war_key, clan_tag, war_type, state, team_size, attacks_per_member,
+                   start_time, end_time, opponent_tag, opponent_name, clan_stars, clan_destruction,
+                   clan_attacks, opponent_stars, opponent_destruction, result, updated_at, partial)
+               VALUES (?, ?, 'regular', 'warEnded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
+            (f"{our}|registro|{end}", our, item.get("teamSize"), item.get("attacksPerMember") or 2,
+             start, end, opp, them.get("name"), us.get("stars"), us.get("destructionPercentage"),
+             us.get("attacks"), them.get("stars"), them.get("destructionPercentage"), item.get("result"), now))
+        added += 1
+    return closed, added
 
 
 def record_cwl(db, client, clan_tag, now):
@@ -350,7 +381,7 @@ def take_snapshot(client, db, clan_tag, now=None):
             summary["warnings"].append(f"CWL: {e}")
 
         try:
-            close_stale_wars(db, client, clan_tag, now)
+            sync_war_log(db, client, clan_tag, now)
         except ApiError as e:
             summary["warnings"].append(f"Registro guerre: {e}")
 
